@@ -224,7 +224,7 @@ function submitTest(){
   S=null;nav();testResult(title,res,score)}
 function testResult(title,res,score){
   const n=res.length,pct=Math.round(score/n*100),bad=res.filter(r=>!r.ok);
-  app.innerHTML=`<div class="card"><h2>Test 결과 · ${esc(title)}</h2><div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${score}/${n}</b><span>맞힌 문제</span></div><div class="stat"><b>${pct}점</b><span>${pct>=60?'합격선(60점) 이상':'합격선 미만'}</span></div></div>
+  app.innerHTML=`<div class="card"><h2>Test 결과 · ${esc(title)}</h2><div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${score}/${n}</b><span>맞힌 문제</span></div><div class="stat"><b>${pct}점</b><span>${pct>=60?'✅ 합격':'❌ 불합격'} (${Math.ceil(n*0.6)}문제 이상)</span></div></div>
   <div class="row"><button class="btn p" id="h">홈으로</button></div></div>
   <div class="card"><h2>틀린 문제 번호 (${bad.length}개)</h2><div class="meta">${bad.length?bad.map(r=>r.q.no+'번'+(r.p==null?'(미응답)':'')).join(', '):'모두 맞혔습니다 🎉'}</div></div>`+
   bad.map(r=>`<details class="card"><summary><div class="row" style="margin:0"><span class="meta">${r.q.tag} ${r.q.no}번 <span class="tag w">${r.p==null?'미응답':'내 답 '+CN[r.p-1]}</span></span></div>${r.q.img?'':`<div class="q">${esc(r.q.question)}</div>`}</summary>${testBody(r)}</details>`).join('');
@@ -235,7 +235,7 @@ function testBody(r){const q=r.q;
 function finish(){
   const n=S.qs.length,p=Math.round(S.score/n*100);
   if(S.round!=null){const h=store.get('hist',{});h[S.round]=Math.max(h[S.round]??0,S.score);store.set('hist',h);schedSync()}
-  const t=S.title;app.innerHTML=`<div class="card"><h2>결과: ${S.score}/${n} (${p}점)</h2><p>${p>=60?'합격선(60점) 이상입니다 👏':'합격선(60점) 미만입니다. 오답노트로 복습해 보세요.'}</p>
+  const t=S.title;app.innerHTML=`<div class="card"><h2>결과: ${S.score}/${n} (${p}점)</h2><p><b>${p>=60?'✅ 합격':'❌ 불합격'}</b> (${Math.ceil(n*0.6)}문제 이상 합격)${p>=60?'':' · 오답노트로 복습해 보세요.'}</p>
   <div class="row"><button class="btn p" id="h">홈으로</button><button class="btn" id="w">오답노트</button></div></div>`;
   try{history.replaceState(null,'')}catch(e){}S=null;nav();$('#h').onclick=()=>{tab='home';render()};$('#w').onclick=()=>{tab='wrong';render()};
 }
