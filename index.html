@@ -79,10 +79,9 @@ function home(){
     const n=e.questions.filter(q=>R[key({round:e.round,no:q.no})]).length;
     return `<button class="btn ex ${n==60?'done':''}" data-r="${e.round}">${label(e)}<small>${n?`푼 문제 ${n}/60`:'미풀이'}${hist[e.round]!=null?' · 최고 '+hist[e.round]:''}</small></button>`}).join('')+`</div></div>
   <div class="card"><h2>랜덤 풀기</h2><div class="row"><select id="cnt"><option>10</option><option selected>20</option><option>30</option><option>60</option><option>100</option></select><span>문제</span>
-  <button class="btn p" id="rnd">전체에서 랜덤</button><button class="btn" id="new">안 푼 문제만</button></div></div>`;
+  <button class="btn p" id="rnd">전체에서 랜덤</button></div></div>`;
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const e=DB.find(x=>x.round==b.dataset.r);start(ALL.filter(q=>q.round==e.round),label(e),e.round)});
   $('#rnd').onclick=()=>start(shuf(ALL).slice(0,+$('#cnt').value),'랜덤');
-  $('#new').onclick=()=>{const R=rec();const p=ALL.filter(q=>!R[key(q)]);start(shuf(p).slice(0,+$('#cnt').value),'안 푼 문제')};
 }
 /* ---------- 현황 ---------- */
 function statPage(){
