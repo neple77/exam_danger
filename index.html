@@ -83,6 +83,35 @@ function openModal(){
 }
 window.addEventListener('popstate',()=>{S=null;tab='home';render()});
 function leave(){if(history.state&&history.state.quiz)history.back();else{S=null;render()}}
+/* ---------- 동기화 ---------- */
+let SYNC_MSG='',_st=null;
+const SY=()=>store.get('sync',null);
+function local(){return {rec:store.get('rec',{}),stars:stars(),hist:store.get('hist',{})}}
+function merge(a,b){
+  const rec={...a.rec};for(const k in b.rec){const x=rec[k],y=b.rec[k];if(!x||(y.t||0)>(x.t||0)||((y.t||0)==(x.t||0)&&y.a>x.a))rec[k]=y}
+  const st={...a.stars};for(const k in b.stars){const x=st[k];if(x==null||Math.abs(b.stars[k])>Math.abs(x))st[k]=b.stars[k]}
+  const h={...a.hist};for(const k in b.hist)h[k]=Math.max(h[k]??0,b.hist[k]);
+  return {rec,stars:st,hist:h}}
+function schedSync(){if(!SY())return;clearTimeout(_st);_st=setTimeout(()=>syncNow(),1500)}
+async function syncNow(force,retry=1){
+  const c=SY();if(!c||!c.tok||!c.repo)return;
+  const url=`https://api.github.com/repos/${c.repo}/contents/progress.json`,H={Authorization:'Bearer '+c.tok,Accept:'application/vnd.github+json'};
+  try{
+    SYNC_MSG='동기화 중…';
+    const g=await fetch(url,{headers:H,cache:'no-store'});let sha,remote=null;
+    if(g.status==200){const j=await g.json();sha=j.sha;try{remote=JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,'')))))}catch(e){remote=null}}
+    else if(g.status!=404){SYNC_MSG=g.status==401?'토큰이 올바르지 않습니다.':g.status==403?'권한이 없습니다. 토큰의 저장소 권한(Contents 읽기/쓰기)을 확인하세요.':'오류 '+g.status+' (저장소 이름 확인)';return}
+    const base=remote&&{rec:remote.rec||{},stars:remote.stars||{},hist:remote.hist||{}};
+    const m=force||!base?local():merge(local(),base);
+    store.set('rec',m.rec);store.set('stars',m.stars);store.set('hist',m.hist);
+    if(base&&!force&&JSON.stringify(base)==JSON.stringify(m)){SYNC_MSG='동기화됨 '+new Date().toLocaleTimeString('ko-KR');return}
+    const body={message:'sync',content:btoa(unescape(encodeURIComponent(JSON.stringify(m))))};if(sha)body.sha=sha;
+    const p=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify(body)});
+    if((p.status==409||p.status==422)&&retry>0)return syncNow(force,retry-1);
+    SYNC_MSG=p.ok?'동기화됨 '+new Date().toLocaleTimeString('ko-KR'):'저장 실패 '+p.status;
+  }catch(e){SYNC_MSG='네트워크 오류 (나중에 다시 시도)'}
+  finally{const el=document.getElementById('smsg');if(el)el.textContent=SYNC_MSG}
+}
 /* ---------- 홈 ---------- */
 function home(){
   const R=rec(),hist=store.get('hist',{});
