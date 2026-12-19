@@ -60,16 +60,18 @@ const rec=()=>store.get('rec',{});      // key -> {a:시도,c:정답수,l:마지
 const stars=()=>store.get('stars',{});
 fetch('questions.json').then(r=>r.json()).then(d=>{DB=d.exams;ALL=DB.flatMap(e=>e.questions.map(q=>({...q,round:e.round,tag:label(e)})));render()}).catch(()=>app.innerHTML='<div class="card">questions.json을 불러오지 못했습니다. 파일을 직접 열지 말고 웹주소로 접속하세요.</div>');
 function nav(){ $('#nav').innerHTML=[['home','🏠','홈'],['stat','📊','현황'],['wrong','❌','오답'],['fav','⭐','즐겨찾기']].map(([k,i,t])=>`<button class="${tab==k&&!S?'on':''}" data-t="${k}"><b>${i}</b>${t}</button>`).join('');
-  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{S=null;tab=b.dataset.t;render()}) }
+  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{if(S){S=null;try{history.replaceState(null,'')}catch(e){}}tab=b.dataset.t;render()}) }
 function render(){nav();window.scrollTo(0,0);if(S)return show();({home,stat:statPage,wrong:wrongPage,fav:favPage})[tab]()}
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function start(qs,title,round){if(!qs.length)return;S={qs,title,round,i:0,score:0,ans:null,picks:{},sel:{},mode:null};render()}
+function start(qs,title,round){if(!qs.length)return;S={qs,title,round,i:0,score:0,ans:null,picks:{},sel:{},mode:null};try{history.pushState({quiz:1},'')}catch(e){}render()}
+window.addEventListener('popstate',()=>{S=null;render()});
+function leave(){if(history.state&&history.state.quiz)history.back();else{S=null;render()}}
 function modePick(){
   app.innerHTML=`<div class="card"><h2>${esc(S.title)} · ${S.qs.length}문제</h2><div class="meta">진행 방식을 선택하세요.</div>
   <button class="ch" id="mf"><b>⚡ Fast</b><br><span class="meta">보기를 누르면 바로 정답이 표시됩니다.</span></button>
   <button class="ch" id="mn"><b>📝 Normal</b><br><span class="meta">보기를 고른 뒤 '정답 확인' 버튼을 눌러야 정답이 표시됩니다. (고른 답은 바꿀 수 있어요)</span></button>
   <div class="row"><button class="btn" id="cn">취소</button></div></div>`;
-  $('#mf').onclick=()=>{S.mode='fast';render()};$('#mn').onclick=()=>{S.mode='normal';render()};$('#cn').onclick=()=>{S=null;render()}}
+  $('#mf').onclick=()=>{S.mode='fast';render()};$('#mn').onclick=()=>{S.mode='normal';render()};$('#cn').onclick=leave}
 /* ---------- 홈 ---------- */
 function home(){
   const R=rec(),hist=store.get('hist',{});
@@ -148,7 +150,7 @@ function show(){
   if($('#ck'))$('#ck').onclick=()=>pick(S.sel[S.i]);
   $('#st').onclick=e=>{toggleStar(key(q));e.target.classList.toggle('on')};
   $('#nx').onclick=()=>{S.i++;render()};$('#pv').onclick=()=>{S.i--;render()};
-  $('#quit').onclick=()=>{S=null;render()};
+  $('#quit').onclick=leave;
 }
 function pick(k){
   const q=S.qs[S.i],R=rec(),r=R[key(q)]||{a:0,c:0,l:null},ok=k==q.answer;
@@ -159,6 +161,6 @@ function finish(){
   if(S.round!=null){const h=store.get('hist',{});h[S.round]=Math.max(h[S.round]??0,S.score);store.set('hist',h)}
   const t=S.title;app.innerHTML=`<div class="card"><h2>결과: ${S.score}/${n} (${p}점)</h2><p>${p>=60?'합격선(60점) 이상입니다 👏':'합격선(60점) 미만입니다. 오답노트로 복습해 보세요.'}</p>
   <div class="row"><button class="btn p" id="h">홈으로</button><button class="btn" id="w">오답노트</button></div></div>`;
-  S=null;nav();$('#h').onclick=()=>{tab='home';render()};$('#w').onclick=()=>{tab='wrong';render()};
+  try{history.replaceState(null,'')}catch(e){}S=null;nav();$('#h').onclick=()=>{tab='home';render()};$('#w').onclick=()=>{tab='wrong';render()};
 }
 </script></body></html>
