@@ -28,13 +28,13 @@ const $=s=>document.querySelector(s);const app=$('#app');
 let DB=[],S=null;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const key=(r,n)=>r+'-'+n;
-const label=e=>`${e.year}년 ${e.half==1?'1회(상반기)':'2회(하반기)'} · 제${e.round}회`;
+const label=e=>e.label||`${e.year}년 ${e.half==1?'1회(상반기)':'2회(하반기)'} · 제${e.round}회`;
 fetch('questions.json').then(r=>r.json()).then(d=>{DB=d.exams;home()}).catch(()=>app.textContent='questions.json을 불러오지 못했습니다. (파일로 직접 열지 말고 웹주소로 접속하세요)');
 function home(){
   const wrong=store.get('wrong',{}),nw=Object.keys(wrong).length;
   const hist=store.get('hist',{});
   app.innerHTML=`<div class="card"><b>회차별 풀기</b><div class="grid" style="margin-top:8px">`+
-   DB.map(e=>`<button data-r="${e.round}">${e.year}-${e.half}<br><span class="meta">${hist[e.round]!=null?hist[e.round]+'/60':'제'+e.round+'회'}</span></button>`).join('')+`</div></div>
+   DB.map(e=>`<button data-r="${e.round}">${e.year}-${e.half}<br><span class="meta">${hist[e.round]!=null?hist[e.round]+'/60':(e.year>=2026?'복원':'제'+e.round+'회')}</span></button>`).join('')+`</div></div>
   <div class="card"><b>랜덤</b><div class="row"><select id="cnt"><option>10</option><option selected>20</option><option>30</option><option>60</option></select>문제
   <button class="p" id="rnd">전체에서 랜덤</button></div></div>
   <div class="card"><b>오답노트</b> <span class="meta">(${nw}문제, 이 기기 브라우저에 저장)</span>
@@ -50,10 +50,10 @@ function show(){
   const q=S.qs[S.i];if(!q)return done();
   const done_=S.ans!=null;
   app.innerHTML=`<div class="meta">${S.title} · ${S.i+1}/${S.qs.length} · 점수 ${S.score}</div><div class="bar"><i style="width:${S.i/S.qs.length*100}%"></i></div>
-  <div class="card"><div class="meta">${q.tag} ${q.no}번</div><div class="q">${esc(q.question)}</div>
+  <div class="card"><div class="meta">${q.tag} ${q.no}번</div>${q.img?`<img src="${q.img}" style="max-width:100%;display:block;margin:6px 0">`:`<div class="q">${esc(q.question)}</div>`}
   ${q.fig?'<div class="warn">※ 그림/기호가 포함된 문제라 보기가 일부 비어 있을 수 있습니다. 원본 PDF를 참고하세요.</div>':''}
-  ${q.choices.map((c,k)=>`<button class="ch ${done_?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):''}" data-k="${k+1}" ${done_?'disabled':''}>${'①②③④'[k]} ${esc(c)||'(보기 없음)'}</button>`).join('')}
-  ${done_?`<div class="row"><b style="color:var(--${S.ans==q.answer?'ok':'no'})">${S.ans==q.answer?'정답!':'오답 · 정답 '+'①②③④'[q.answer-1]}</b><button class="p" id="nx">${S.i+1<S.qs.length?'다음':'결과 보기'}</button></div>`:''}</div>
+  ${q.choices.map((c,k)=>`<button class="ch ${done_?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):''}" data-k="${k+1}" ${done_?'disabled':''}>${'①②③④'[k]} ${q.img?'':(esc(c)||'(보기 없음)')}</button>`).join('')}
+  ${done_&&q.exp?`<div class="meta" style="white-space:pre-wrap;margin-top:8px"><b>해설</b> ${esc(q.exp)}</div>`:''}${done_?`<div class="row"><b style="color:var(--${S.ans==q.answer?'ok':'no'})">${S.ans==q.answer?'정답!':'오답 · 정답 '+'①②③④'[q.answer-1]}</b><button class="p" id="nx">${S.i+1<S.qs.length?'다음':'결과 보기'}</button></div>`:''}</div>
   <button id="quit">처음으로</button>`;
   app.querySelectorAll('.ch').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
   if(done_)$('#nx').onclick=()=>{S.i++;S.ans=null;show()};
