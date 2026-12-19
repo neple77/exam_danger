@@ -31,6 +31,7 @@ button.btn:disabled{opacity:.45;cursor:default}
 .meta{color:var(--mut);font-size:13px}
 .q{white-space:pre-wrap;font-weight:600;margin:6px 0}
 .ch{display:block;width:100%;text-align:left;margin:7px 0;font:inherit;color:var(--fg);background:var(--card);border:1.5px solid var(--bd);border-radius:10px;padding:11px 12px;cursor:pointer;min-height:46px}
+.ch.sel{border-color:var(--ac);background:var(--acs)}
 .ch.ok{border-color:var(--ok);background:var(--oks)}.ch.no{border-color:var(--no);background:var(--nos)}
 .exp{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;white-space:pre-wrap;margin-top:8px}
 .star{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--bd);padding:4px 8px}.star.on{color:var(--star)}
@@ -62,7 +63,13 @@ function nav(){ $('#nav').innerHTML=[['home','🏠','홈'],['stat','📊','현�
   document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{S=null;tab=b.dataset.t;render()}) }
 function render(){nav();window.scrollTo(0,0);if(S)return show();({home,stat:statPage,wrong:wrongPage,fav:favPage})[tab]()}
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function start(qs,title,round){if(!qs.length)return;S={qs,title,round,i:0,score:0,ans:null,picks:{}};render()}
+function start(qs,title,round){if(!qs.length)return;S={qs,title,round,i:0,score:0,ans:null,picks:{},sel:{},mode:null};render()}
+function modePick(){
+  app.innerHTML=`<div class="card"><h2>${esc(S.title)} · ${S.qs.length}문제</h2><div class="meta">진행 방식을 선택하세요.</div>
+  <button class="ch" id="mf"><b>⚡ Fast</b><br><span class="meta">보기를 누르면 바로 정답이 표시됩니다.</span></button>
+  <button class="ch" id="mn"><b>📝 Normal</b><br><span class="meta">보기를 고른 뒤 '정답 확인' 버튼을 눌러야 정답이 표시됩니다. (고른 답은 바꿀 수 있어요)</span></button>
+  <div class="row"><button class="btn" id="cn">취소</button></div></div>`;
+  $('#mf').onclick=()=>{S.mode='fast';render()};$('#mn').onclick=()=>{S.mode='normal';render()};$('#cn').onclick=()=>{S=null;render()}}
 /* ---------- 홈 ---------- */
 function home(){
   const R=rec(),hist=store.get('hist',{});
@@ -126,17 +133,19 @@ function favPage(){
 }
 /* ---------- 풀이 ---------- */
 function show(){
+  if(!S.mode)return modePick();
   const q=S.qs[S.i];if(!q)return finish();
-  S.ans=S.picks[S.i]??null;const d=S.ans!=null,st=!!stars()[key(q)];
+  S.ans=S.picks[S.i]??null;const d=S.ans!=null,sl=S.sel[S.i],nm=S.mode=='normal',st=!!stars()[key(q)];
   app.innerHTML=`<div class="row" style="margin:0"><span class="meta">${esc(S.title)} · ${S.i+1}/${S.qs.length} · 정답 ${S.score}</span><span class="sp"></span><button class="btn" id="quit" style="min-height:36px;padding:4px 10px">종료</button></div>
   <div class="bar" style="margin:8px 0 12px"><i style="width:${S.i/S.qs.length*100}%"></i></div>
   <div class="card"><div class="row" style="margin:0"><span class="meta">${q.tag} ${q.no}번</span><span class="sp"></span><button class="star ${st?'on':''}" id="st">★</button></div>
   ${q.img?`<img class="qi" src="${q.img}">`:`<div class="q">${esc(q.question)}</div>`}
   ${q.fig?'<div class="warn">※ 그림/기호 문제라 보기가 일부 비어 있을 수 있습니다. 원본 PDF를 참고하세요.</div>':''}
-  ${q.choices.map((c,k)=>`<button class="ch ${d?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):''}" data-k="${k+1}" ${d?'disabled':''}>${CN[k]} ${q.img?'':(esc(c)||'(보기 없음)')}</button>`).join('')}
+  ${q.choices.map((c,k)=>`<button class="ch ${d?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):(nm&&sl==k+1?'sel':'')}" data-k="${k+1}" ${d?'disabled':''}>${CN[k]} ${q.img?'':(esc(c)||'(보기 없음)')}</button>`).join('')}
   ${d?`<div class="row"><b style="color:var(--${S.ans==q.answer?'ok':'no'})">${S.ans==q.answer?'⭕ 정답!':'❌ 오답 · 정답 '+CN[q.answer-1]}</b></div>${q.exp?`<div class="exp"><b>해설</b> ${esc(q.exp)}</div>`:''}`:''}</div>
-  <div class="row"><button class="btn sp" id="pv" ${S.i?'':'disabled'}>← 이전</button><button class="btn ${d?'p':''} sp" id="nx">${S.i+1<S.qs.length?'다음 →':'결과 보기'}</button></div>`;
-  app.querySelectorAll('button.ch').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
+  <div class="row"><button class="btn sp" id="pv" ${S.i?'':'disabled'}>← 이전</button>${nm&&!d?`<button class="btn p sp" id="ck" ${sl?'':'disabled'}>정답 확인</button>`:''}<button class="btn ${d?'p':''} sp" id="nx">${S.i+1<S.qs.length?'다음 →':'결과 보기'}</button></div>`;
+  app.querySelectorAll('button.ch').forEach(b=>b.onclick=()=>{if(nm){S.sel[S.i]=+b.dataset.k;show()}else pick(+b.dataset.k)});
+  if($('#ck'))$('#ck').onclick=()=>pick(S.sel[S.i]);
   $('#st').onclick=e=>{toggleStar(key(q));e.target.classList.toggle('on')};
   $('#nx').onclick=()=>{S.i++;render()};$('#pv').onclick=()=>{S.i--;render()};
   $('#quit').onclick=()=>{S=null;render()};
