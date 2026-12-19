@@ -37,7 +37,11 @@ button.btn:disabled{opacity:.45;cursor:default}
 .star{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--bd);padding:4px 8px}.star.on{color:var(--star)}
 img.qi{max-width:100%;height:auto;display:block;margin:6px 0;border-radius:6px;background:#fff}
 .warn{font-size:13px;color:#b45309}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.mbox{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;width:100%;max-width:340px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.mbox .ch{margin:6px 0}
 select{font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg);min-height:44px}
+input{font:inherit;width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg);min-height:44px}
 textarea{width:100%;min-height:70px;font:12px monospace;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px}
 details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;margin-left:4px}
@@ -50,7 +54,7 @@ details summary{cursor:pointer;list-style:none}details summary::-webkit-details-
 <nav id="nav"></nav>
 <script>
 const $=s=>document.querySelector(s),app=$('#app');
-let DB=[],ALL=[],S=null,tab='home';
+let DB=[],ALL=[],S=null,P=null,tab='home';
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const label=e=>e.label||`${e.year}년 ${e.half==1?'1회':'2회'}`;
 const key=q=>q.round+'-'+q.no;
@@ -58,20 +62,27 @@ const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const CN='①②③④';
 const rec=()=>store.get('rec',{});      // key -> {a:시도,c:정답수,l:마지막정답여부}
 const stars=()=>store.get('stars',{});
-fetch('questions.json').then(r=>r.json()).then(d=>{DB=d.exams;ALL=DB.flatMap(e=>e.questions.map(q=>({...q,round:e.round,tag:label(e)})));render()}).catch(()=>app.innerHTML='<div class="card">questions.json을 불러오지 못했습니다. 파일을 직접 열지 말고 웹주소로 접속하세요.</div>');
+const isStar=k=>(stars()[k]||0)>0;
+fetch('questions.json').then(r=>r.json()).then(d=>{DB=d.exams;ALL=DB.flatMap(e=>e.questions.map(q=>({...q,round:e.round,tag:label(e)})));render();if(SY())syncNow().then(()=>{if(!S)render()})}).catch(()=>app.innerHTML='<div class="card">questions.json을 불러오지 못했습니다. 파일을 직접 열지 말고 웹주소로 접속하세요.</div>');
 function nav(){ $('#nav').innerHTML=[['home','🏠','홈'],['stat','📊','현황'],['wrong','❌','오답'],['fav','⭐','즐겨찾기']].map(([k,i,t])=>`<button class="${tab==k&&!S?'on':''}" data-t="${k}"><b>${i}</b>${t}</button>`).join('');
   document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{if(S){S=null;try{history.replaceState(null,'')}catch(e){}}tab=b.dataset.t;render()}) }
-function render(){nav();window.scrollTo(0,0);if(S)return show();({home,stat:statPage,wrong:wrongPage,fav:favPage})[tab]()}
+function render(){closeModal();nav();window.scrollTo(0,0);if(S)return show();({home,stat:statPage,wrong:wrongPage,fav:favPage})[tab]()}
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function start(qs,title,round){if(!qs.length)return;S={qs,title,round,i:0,score:0,ans:null,picks:{},sel:{},mode:null};try{history.pushState({quiz:1},'')}catch(e){}render()}
+function start(qs,title,round){if(!qs.length)return;P={qs,title,round};openModal()}
+function closeModal(){const m=document.getElementById('modal');if(m)m.remove()}
+function openModal(){
+  closeModal();const m=document.createElement('div');m.id='modal';
+  m.innerHTML=`<div class="mbox"><div style="font-weight:700">${esc(P.title)} · ${P.qs.length}문제</div><div style="margin:0 0 6px"></div>
+  <button class="ch" id="mf"><b>Fast</b></button>
+  <button class="ch" id="mn"><b>Normal</b></button>
+  <button class="btn" id="cn" style="width:100%;margin-top:4px">취소</button></div>`;
+  document.body.appendChild(m);
+  const go=mode=>{S={...P,i:0,score:0,ans:null,picks:{},sel:{},mode};P=null;try{history.pushState({quiz:1},'')}catch(e){}render()};
+  $('#mf').onclick=()=>go('fast');$('#mn').onclick=()=>go('normal');$('#cn').onclick=()=>{P=null;closeModal()};
+  m.onclick=e=>{if(e.target===m){P=null;closeModal()}};
+}
 window.addEventListener('popstate',()=>{S=null;tab='home';render()});
 function leave(){if(history.state&&history.state.quiz)history.back();else{S=null;render()}}
-function modePick(){
-  app.innerHTML=`<div class="card"><h2>${esc(S.title)} · ${S.qs.length}문제</h2><div class="meta">진행 방식을 선택하세요.</div>
-  <button class="ch" id="mf"><b>⚡ Fast</b><br><span class="meta">보기를 누르면 바로 정답이 표시됩니다.</span></button>
-  <button class="ch" id="mn"><b>📝 Normal</b><br><span class="meta">보기를 고른 뒤 '정답 확인' 버튼을 눌러야 정답이 표시됩니다. (고른 답은 바꿀 수 있어요)</span></button>
-  <div class="row"><button class="btn" id="cn">취소</button></div></div>`;
-  $('#mf').onclick=()=>{S.mode='fast';render()};$('#mn').onclick=()=>{S.mode='normal';render()};$('#cn').onclick=leave}
 /* ---------- 홈 ---------- */
 function home(){
   const R=rec(),hist=store.get('hist',{});
@@ -91,17 +102,25 @@ function statPage(){
   app.innerHTML=`<div class="card"><h2>학습 현황</h2><div class="stats" style="grid-template-columns:1fr 1fr">
    <div class="stat"><b>${att}</b><span>푼 문제 수</span></div>
    <div class="stat"><b>${pct(cor,att)}%</b><span>정답률 (${cor}/${att})</span></div></div></div>
-  <div class="card"><h2>기기 간 기록 옮기기</h2><div class="meta">기록은 이 기기의 브라우저에만 저장됩니다. PC↔폰으로 옮기려면 '내보내기'로 코드를 복사해 다른 기기에서 '가져오기'에 붙여넣으세요.</div>
+  <div class="card"><h2>☁️ 기기 간 자동 동기화</h2><div class="meta">GitHub 비공개 저장소에 기록을 저장해 PC·폰이 같은 기록을 씁니다. 토큰은 이 기기 브라우저에만 저장되며, 기기마다 한 번씩 입력하세요.</div>
+   <div class="row"><input id="sr" placeholder="저장소 (예: neple77/exam_danger_data)" value="${esc((SY()||{}).repo||'neple77/exam_danger_data')}"></div>
+   <div class="row"><input id="stk" type="password" placeholder="GitHub 토큰" value="${esc((SY()||{}).tok||'')}"></div>
+   <div class="row"><button class="btn p" id="ssv">연결하고 동기화</button><button class="btn" id="ssn" ${SY()?'':'disabled'}>지금 동기화</button><button class="btn" id="sdc" ${SY()?'':'disabled'}>연결 해제</button></div>
+   <div class="meta" id="smsg">${esc(SYNC_MSG||(SY()?'연결됨':'연결 안 됨'))}</div></div>
+  <div class="card"><h2>코드로 기록 옮기기 (수동)</h2><div class="meta">기록은 이 기기의 브라우저에만 저장됩니다. PC↔폰으로 옮기려면 '내보내기'로 코드를 복사해 다른 기기에서 '가져오기'에 붙여넣으세요.</div>
    <div class="row"><button class="btn" id="exp">내보내기</button><button class="btn" id="imp">가져오기</button><button class="btn" id="rst" style="color:var(--no)">기록 초기화</button></div><textarea id="box" placeholder="여기에 코드 표시/붙여넣기"></textarea></div>`;
+  $('#ssv').onclick=async()=>{store.set('sync',{repo:$('#sr').value.trim(),tok:$('#stk').value.trim()});await syncNow();statPage()};
+  $('#ssn').onclick=async()=>{await syncNow();statPage()};
+  $('#sdc').onclick=()=>{if(confirm('이 기기의 동기화 연결을 해제할까요? (저장소 기록은 그대로 남습니다)')){localStorage.removeItem('sync');SYNC_MSG='';statPage()}};
   $('#exp').onclick=()=>{const t=btoa(unescape(encodeURIComponent(JSON.stringify({rec:store.get('rec',{}),stars:stars(),hist:store.get('hist',{})}))));$('#box').value=t;$('#box').select();try{navigator.clipboard.writeText(t)}catch(e){}};
-  $('#imp').onclick=()=>{try{const d=JSON.parse(decodeURIComponent(escape(atob($('#box').value.trim()))));if(!confirm('이 기기의 기록을 덮어씁니다. 계속할까요?'))return;store.set('rec',d.rec||{});store.set('stars',d.stars||{});store.set('hist',d.hist||{});render()}catch(e){alert('코드가 올바르지 않습니다.')}};
-  $('#rst').onclick=()=>{if(confirm('모든 풀이 기록과 즐겨찾기를 지울까요?')){['rec','stars','hist'].forEach(k=>store.set(k,{}));render()}};
+  $('#imp').onclick=()=>{try{const d=JSON.parse(decodeURIComponent(escape(atob($('#box').value.trim()))));if(!confirm('이 기기의 기록을 덮어씁니다. 계속할까요?'))return;store.set('rec',d.rec||{});store.set('stars',d.stars||{});store.set('hist',d.hist||{});syncNow(true);render()}catch(e){alert('코드가 올바르지 않습니다.')}};
+  $('#rst').onclick=()=>{if(confirm('모든 풀이 기록과 즐겨찾기를 지울까요?')){['rec','stars','hist'].forEach(k=>store.set(k,{}));syncNow(true);render()}};
 }
 /* ---------- 목록(오답/즐겨찾기) ---------- */
 function listCard(q){
   const R=rec()[key(q)];
   return `<details class="card" data-k="${key(q)}"><summary><div class="row" style="margin:0"><span class="meta">${q.tag} ${q.no}번${R?(R.l?'<span class="tag o">맞음</span>':'<span class="tag w">틀림</span>'):''}</span><span class="sp"></span>
-   <button class="star ${stars()[key(q)]?'on':''}" data-s="${key(q)}">★</button></div>
+   <button class="star ${isStar(key(q))?'on':''}" data-s="${key(q)}">★</button></div>
    ${q.img?'':`<div class="q">${esc(q.question)}</div>`}</summary>${body(q,true)}</details>`}
 function body(q,reveal,sel){
   return `${q.img?`<img class="qi" src="${q.img}" loading="lazy">`:''}${q.fig?'<div class="warn">※ 그림/기호 문제라 보기가 일부 비어 있을 수 있습니다. 원본 PDF를 참고하세요.</div>':''}`+
@@ -110,7 +129,7 @@ function body(q,reveal,sel){
 function bindList(){
   app.querySelectorAll('[data-s]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b.dataset.s);b.classList.toggle('on')});
 }
-function toggleStar(k){const s=stars();if(s[k])delete s[k];else s[k]=1;store.set('stars',s)}
+function toggleStar(k){const s=stars();s[k]=(s[k]||0)>0?-Date.now():Date.now();store.set('stars',s);schedSync()}
 function wrongPage(){
   const R=rec(),L=ALL.filter(q=>R[key(q)]?.l===false);
   app.innerHTML=`<div class="card"><h2>오답노트 <span class="meta">(마지막에 틀린 ${L.length}문제)</span></h2><div class="meta">다시 맞히면 자동으로 목록에서 빠집니다. 카드를 눌러 정답·해설을 확인하세요.</div>
@@ -119,7 +138,7 @@ function wrongPage(){
   $('#go').onclick=()=>start(shuf(L),'오답 복습');bindList();
 }
 function favPage(){
-  const s=stars(),L=ALL.filter(q=>s[key(q)]);
+  const L=ALL.filter(q=>isStar(key(q)));
   app.innerHTML=`<div class="card"><h2>즐겨찾기 <span class="meta">(${L.length}문제)</span></h2><div class="meta">문제 풀이 화면이나 오답노트에서 ★를 눌러 추가하세요.</div>
    <div class="row"><button class="btn p" id="go" ${L.length?'':'disabled'}>즐겨찾기 풀기</button></div></div>`+
    (L.length?L.map(listCard).join(''):'<div class="empty">★ 표시한 문제가 없습니다</div>');
@@ -127,9 +146,8 @@ function favPage(){
 }
 /* ---------- 풀이 ---------- */
 function show(){
-  if(!S.mode)return modePick();
   const q=S.qs[S.i];if(!q)return finish();
-  S.ans=S.picks[S.i]??null;const d=S.ans!=null,sl=S.sel[S.i],nm=S.mode=='normal',st=!!stars()[key(q)];
+  S.ans=S.picks[S.i]??null;const d=S.ans!=null,sl=S.sel[S.i],nm=S.mode=='normal',st=isStar(key(q));
   app.innerHTML=`<div class="row" style="margin:0"><span class="meta">${esc(S.title)} · ${S.i+1}/${S.qs.length} · 정답 ${S.score}</span><span class="sp"></span><button class="btn" id="quit" style="min-height:36px;padding:4px 10px">종료</button></div>
   <div class="bar" style="margin:8px 0 12px"><i style="width:${S.i/S.qs.length*100}%"></i></div>
   <div class="card"><div class="row" style="margin:0"><span class="meta">${q.tag} ${q.no}번</span><span class="sp"></span><button class="star ${st?'on':''}" id="st">★</button></div>
@@ -146,11 +164,11 @@ function show(){
 }
 function pick(k){
   const q=S.qs[S.i],R=rec(),r=R[key(q)]||{a:0,c:0,l:null},ok=k==q.answer;
-  S.picks[S.i]=k;r.a++;if(ok){r.c++;S.score++}r.l=ok;R[key(q)]=r;store.set('rec',R);show();
+  S.picks[S.i]=k;r.a++;if(ok){r.c++;S.score++}r.l=ok;r.t=Date.now();R[key(q)]=r;store.set('rec',R);schedSync();show();
 }
 function finish(){
   const n=S.qs.length,p=Math.round(S.score/n*100);
-  if(S.round!=null){const h=store.get('hist',{});h[S.round]=Math.max(h[S.round]??0,S.score);store.set('hist',h)}
+  if(S.round!=null){const h=store.get('hist',{});h[S.round]=Math.max(h[S.round]??0,S.score);store.set('hist',h);schedSync()}
   const t=S.title;app.innerHTML=`<div class="card"><h2>결과: ${S.score}/${n} (${p}점)</h2><p>${p>=60?'합격선(60점) 이상입니다 👏':'합격선(60점) 미만입니다. 오답노트로 복습해 보세요.'}</p>
   <div class="row"><button class="btn p" id="h">홈으로</button><button class="btn" id="w">오답노트</button></div></div>`;
   try{history.replaceState(null,'')}catch(e){}S=null;nav();$('#h').onclick=()=>{tab='home';render()};$('#w').onclick=()=>{tab='wrong';render()};
