@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>위험물기능장 기출 퀴즈</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c1f24;--card:#fff;--bd:#d9dde3;--ac:#2563eb;--ok:#16a34a;--no:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e8eaed;--card:#1e2126;--bd:#343a42;--ac:#60a5fa;--ok:#4ade80;--no:#f87171}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,"Malgun Gothic",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:10px 14px;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.ch{display:block;width:100%;text-align:left;margin:6px 0}
+.ch.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--card))}
+.ch.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 15%,var(--card))}
+.q{white-space:pre-wrap;font-weight:600}.meta{color:#888;font-size:13px}
+.bar{height:6px;background:var(--bd);border-radius:3px;margin:8px 0}.bar i{display:block;height:100%;background:var(--ac);border-radius:3px}
+select,input{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.warn{font-size:13px;color:#b45309}
+</style></head><body><main>
+<h1>위험물기능장 필기 기출 퀴즈</h1>
+<div id="app">불러오는 중…</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);const app=$('#app');
+let DB=[],S=null;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const key=(r,n)=>r+'-'+n;
+const label=e=>`${e.year}년 ${e.half==1?'1회(상반기)':'2회(하반기)'} · 제${e.round}회`;
+fetch('questions.json').then(r=>r.json()).then(d=>{DB=d.exams;home()}).catch(()=>app.textContent='questions.json을 불러오지 못했습니다. (파일로 직접 열지 말고 웹주소로 접속하세요)');
+function home(){
+  const wrong=store.get('wrong',{}),nw=Object.keys(wrong).length;
+  const hist=store.get('hist',{});
+  app.innerHTML=`<div class="card"><b>회차별 풀기</b><div class="grid" style="margin-top:8px">`+
+   DB.map(e=>`<button data-r="${e.round}">${e.year}-${e.half}<br><span class="meta">${hist[e.round]!=null?hist[e.round]+'/60':'제'+e.round+'회'}</span></button>`).join('')+`</div></div>
+  <div class="card"><b>랜덤</b><div class="row"><select id="cnt"><option>10</option><option selected>20</option><option>30</option><option>60</option></select>문제
+  <button class="p" id="rnd">전체에서 랜덤</button></div></div>
+  <div class="card"><b>오답노트</b> <span class="meta">(${nw}문제, 이 기기 브라우저에 저장)</span>
+  <div class="row"><button class="p" id="wr" ${nw?'':'disabled'}>틀린 문제만 풀기</button><button id="clr" ${nw?'':'disabled'}>오답노트 비우기</button></div></div>`;
+  app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const e=DB.find(x=>x.round==b.dataset.r);start(e.questions.map(q=>({...q,round:e.round,tag:label(e)})),label(e),e.round)});
+  $('#rnd').onclick=()=>{const all=DB.flatMap(e=>e.questions.map(q=>({...q,round:e.round,tag:label(e)})));start(shuf(all).slice(0,+$('#cnt').value),'랜덤')};
+  $('#wr').onclick=()=>{const all=DB.flatMap(e=>e.questions.map(q=>({...q,round:e.round,tag:label(e)}))).filter(q=>wrong[key(q.round,q.no)]);start(shuf(all),'오답노트')};
+  $('#clr').onclick=()=>{if(confirm('오답노트를 비울까요?')){store.set('wrong',{});home()}};
+}
+function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function start(qs,title,round){S={qs,title,round,i:0,score:0,ans:null};show()}
+function show(){
+  const q=S.qs[S.i];if(!q)return done();
+  const done_=S.ans!=null;
+  app.innerHTML=`<div class="meta">${S.title} · ${S.i+1}/${S.qs.length} · 점수 ${S.score}</div><div class="bar"><i style="width:${S.i/S.qs.length*100}%"></i></div>
+  <div class="card"><div class="meta">${q.tag} ${q.no}번</div><div class="q">${esc(q.question)}</div>
+  ${q.fig?'<div class="warn">※ 그림/기호가 포함된 문제라 보기가 일부 비어 있을 수 있습니다. 원본 PDF를 참고하세요.</div>':''}
+  ${q.choices.map((c,k)=>`<button class="ch ${done_?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):''}" data-k="${k+1}" ${done_?'disabled':''}>${'①②③④'[k]} ${esc(c)||'(보기 없음)'}</button>`).join('')}
+  ${done_?`<div class="row"><b style="color:var(--${S.ans==q.answer?'ok':'no'})">${S.ans==q.answer?'정답!':'오답 · 정답 '+'①②③④'[q.answer-1]}</b><button class="p" id="nx">${S.i+1<S.qs.length?'다음':'결과 보기'}</button></div>`:''}</div>
+  <button id="quit">처음으로</button>`;
+  app.querySelectorAll('.ch').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
+  if(done_)$('#nx').onclick=()=>{S.i++;S.ans=null;show()};
+  $('#quit').onclick=home;
+}
+function pick(k){
+  const q=S.qs[S.i];S.ans=k;const w=store.get('wrong',{});
+  if(k==q.answer){S.score++;if(S.title=='오답노트')delete w[key(q.round,q.no)]}else w[key(q.round,q.no)]=1;
+  store.set('wrong',w);show();
+}
+function done(){
+  if(S.round!=null){const h=store.get('hist',{});h[S.round]=Math.max(h[S.round]??0,S.score);store.set('hist',h)}
+  const n=S.qs.length,pct=Math.round(S.score/n*100);
+  app.innerHTML=`<div class="card"><h2>결과: ${S.score}/${n} (${pct}점)</h2><p>${pct>=60?'합격선(60점) 이상입니다.':'합격선(60점) 미만입니다. 오답노트로 복습해 보세요.'}</p><button class="p" id="h">처음으로</button></div>`;
+  $('#h').onclick=home;
+}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+</script></body></html>
