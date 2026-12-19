@@ -62,7 +62,7 @@ function nav(){ $('#nav').innerHTML=[['home','🏠','홈'],['stat','📊','현�
   document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{S=null;tab=b.dataset.t;render()}) }
 function render(){nav();window.scrollTo(0,0);if(S)return show();({home,stat:statPage,wrong:wrongPage,fav:favPage})[tab]()}
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function start(qs,title,round){if(!qs.length)return;S={qs,title,round,i:0,score:0,ans:null};render()}
+function start(qs,title,round){if(!qs.length)return;S={qs,title,round,i:0,score:0,ans:null,picks:{}};render()}
 /* ---------- 홈 ---------- */
 function home(){
   const R=rec(),hist=store.get('hist',{});
@@ -127,22 +127,23 @@ function favPage(){
 /* ---------- 풀이 ---------- */
 function show(){
   const q=S.qs[S.i];if(!q)return finish();
-  const d=S.ans!=null,st=!!stars()[key(q)];
+  S.ans=S.picks[S.i]??null;const d=S.ans!=null,st=!!stars()[key(q)];
   app.innerHTML=`<div class="row" style="margin:0"><span class="meta">${esc(S.title)} · ${S.i+1}/${S.qs.length} · 정답 ${S.score}</span><span class="sp"></span><button class="btn" id="quit" style="min-height:36px;padding:4px 10px">종료</button></div>
   <div class="bar" style="margin:8px 0 12px"><i style="width:${S.i/S.qs.length*100}%"></i></div>
   <div class="card"><div class="row" style="margin:0"><span class="meta">${q.tag} ${q.no}번</span><span class="sp"></span><button class="star ${st?'on':''}" id="st">★</button></div>
   ${q.img?`<img class="qi" src="${q.img}">`:`<div class="q">${esc(q.question)}</div>`}
   ${q.fig?'<div class="warn">※ 그림/기호 문제라 보기가 일부 비어 있을 수 있습니다. 원본 PDF를 참고하세요.</div>':''}
   ${q.choices.map((c,k)=>`<button class="ch ${d?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):''}" data-k="${k+1}" ${d?'disabled':''}>${CN[k]} ${q.img?'':(esc(c)||'(보기 없음)')}</button>`).join('')}
-  ${d?`<div class="row"><b style="color:var(--${S.ans==q.answer?'ok':'no'})">${S.ans==q.answer?'⭕ 정답!':'❌ 오답 · 정답 '+CN[q.answer-1]}</b></div>${q.exp?`<div class="exp"><b>해설</b> ${esc(q.exp)}</div>`:''}<div class="row"><button class="btn p sp" id="nx">${S.i+1<S.qs.length?'다음 문제':'결과 보기'}</button></div>`:''}</div>`;
+  ${d?`<div class="row"><b style="color:var(--${S.ans==q.answer?'ok':'no'})">${S.ans==q.answer?'⭕ 정답!':'❌ 오답 · 정답 '+CN[q.answer-1]}</b></div>${q.exp?`<div class="exp"><b>해설</b> ${esc(q.exp)}</div>`:''}`:''}</div>
+  <div class="row"><button class="btn sp" id="pv" ${S.i?'':'disabled'}>← 이전</button><button class="btn ${d?'p':''} sp" id="nx">${S.i+1<S.qs.length?'다음 →':'결과 보기'}</button></div>`;
   app.querySelectorAll('button.ch').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
   $('#st').onclick=e=>{toggleStar(key(q));e.target.classList.toggle('on')};
-  if(d)$('#nx').onclick=()=>{S.i++;S.ans=null;render()};
+  $('#nx').onclick=()=>{S.i++;render()};$('#pv').onclick=()=>{S.i--;render()};
   $('#quit').onclick=()=>{S=null;render()};
 }
 function pick(k){
   const q=S.qs[S.i],R=rec(),r=R[key(q)]||{a:0,c:0,l:null},ok=k==q.answer;
-  S.ans=k;r.a++;if(ok){r.c++;S.score++}r.l=ok;R[key(q)]=r;store.set('rec',R);show();
+  S.picks[S.i]=k;r.a++;if(ok){r.c++;S.score++}r.l=ok;R[key(q)]=r;store.set('rec',R);show();
 }
 function finish(){
   const n=S.qs.length,p=Math.round(S.score/n*100);
