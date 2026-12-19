@@ -79,11 +79,10 @@ function openModal(){
   closeModal();const m=document.createElement('div');m.id='modal';
   m.innerHTML=`<div class="mbox"><div style="font-weight:700">${esc(P.title)} · ${P.qs.length}문제</div><div style="margin:0 0 6px"></div>
   <button class="ch" id="mf"><b>Fast</b></button>
-  <button class="ch" id="mn"><b>Normal</b></button>
-  <button class="btn" id="cn" style="width:100%;margin-top:4px">취소</button></div>`;
+  <button class="ch" id="mn"><b>Normal</b></button></div>`;
   document.body.appendChild(m);
   const go=mode=>{S={...P,i:0,score:0,ans:null,picks:{},sel:{},mode};P=null;try{history.pushState({quiz:1},'')}catch(e){}render()};
-  $('#mf').onclick=()=>go('fast');$('#mn').onclick=()=>go('normal');$('#cn').onclick=()=>{P=null;closeModal()};
+  $('#mf').onclick=()=>go('fast');$('#mn').onclick=()=>go('normal');
   m.onclick=e=>{if(e.target===m){P=null;closeModal()}};
 }
 window.addEventListener('popstate',()=>{S=null;tab='home';render()});
