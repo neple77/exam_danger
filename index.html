@@ -1,13 +1,18 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="위험물퀴즈">
+<meta name="theme-color" content="#2563eb">
 <title>위험물기능장 기출 퀴즈</title>
 <style>
 :root{--bg:#f4f6f9;--fg:#1b1f26;--card:#fff;--bd:#dde1e8;--mut:#6b7280;--ac:#2563eb;--acs:#e8f0fe;--ok:#15803d;--oks:#e7f6ec;--no:#dc2626;--nos:#fdecec;--star:#f59e0b}
 @media(prefers-color-scheme:dark){:root{--bg:#101318;--fg:#e8eaed;--card:#1a1e25;--bd:#2f3640;--mut:#98a2b3;--ac:#6ea0ff;--acs:#1c2a44;--ok:#4ade80;--oks:#14301f;--no:#f87171;--nos:#3a1a1a;--star:#fbbf24}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Malgun Gothic",sans-serif;padding-bottom:76px}
-header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 16px}
+html{-webkit-text-size-adjust:100%}body{margin:0;overscroll-behavior-y:none;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Malgun Gothic",sans-serif;padding-bottom:76px}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
 header h1{font-size:17px;margin:0;max-width:760px;margin:auto}
 main{max-width:760px;margin:0 auto;padding:14px 16px}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
@@ -83,6 +88,11 @@ function openModal(){
 }
 window.addEventListener('popstate',()=>{S=null;tab='home';render()});
 function leave(){if(history.state&&history.state.quiz)history.back();else{S=null;render()}}
+/* ---------- 앱 설치 ---------- */
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const standalone=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+function hint(){return (isIOS&&!standalone()&&!store.get('hintOff',false))?`<div class="card" id="hint"><b>📱 앱처럼 전체화면으로 쓰기</b><div class="meta" style="margin:4px 0 8px">Safari 하단의 공유 버튼(□↑) → "홈 화면에 추가"를 누르면 주소창 없이 앱처럼 열립니다.</div><button class="btn" id="hx">닫기</button></div>`:''}
 /* ---------- 동기화 ---------- */
 let SYNC_MSG='',_st=null;
 const SY=()=>store.get('sync',null);
@@ -115,11 +125,12 @@ async function syncNow(force,retry=1){
 /* ---------- 홈 ---------- */
 function home(){
   const R=rec(),hist=store.get('hist',{});
-  app.innerHTML=`<div class="card"><h2>회차별 풀기</h2><div class="grid">`+DB.map(e=>{
+  app.innerHTML=hint()+`<div class="card"><h2>회차별 풀기</h2><div class="grid">`+DB.map(e=>{
     const n=e.questions.filter(q=>R[key({round:e.round,no:q.no})]).length;
     return `<button class="btn ex ${n==60?'done':''}" data-r="${e.round}">${label(e)}<small>${n?`푼 문제 ${n}/60`:'미풀이'}${hist[e.round]!=null?' · 최고 '+hist[e.round]:''}</small></button>`}).join('')+`</div></div>
   <div class="card"><h2>랜덤 풀기</h2><div class="row"><select id="cnt"><option>10</option><option selected>20</option><option>30</option><option>60</option><option>100</option></select><span>문제</span>
   <button class="btn p" id="rnd">전체에서 랜덤</button></div></div>`;
+  if($('#hx'))$('#hx').onclick=()=>{store.set('hintOff',true);$('#hint').remove()};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const e=DB.find(x=>x.round==b.dataset.r);start(ALL.filter(q=>q.round==e.round),label(e),e.round)});
   $('#rnd').onclick=()=>start(shuf(ALL).slice(0,+$('#cnt').value),'랜덤');
 }
