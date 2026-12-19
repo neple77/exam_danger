@@ -36,6 +36,9 @@ button.btn:disabled{opacity:.45;cursor:default}
 .meta{color:var(--mut);font-size:13px}
 .q{white-space:pre-wrap;font-weight:600;margin:6px 0}
 .ch{display:block;width:100%;text-align:left;margin:7px 0;font:inherit;color:var(--fg);background:var(--card);border:1.5px solid var(--bd);border-radius:10px;padding:11px 12px;cursor:pointer;min-height:46px}
+.ng{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}
+.ng button{font:inherit;font-size:13px;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;min-height:38px;cursor:pointer}
+.ng button.an{background:var(--acs);border-color:var(--ac)}.ng button.cu{outline:2px solid var(--ac)}
 .ch.sel{border-color:var(--ac);background:var(--acs)}
 .ch.ok{border-color:var(--ok);background:var(--oks)}.ch.no{border-color:var(--no);background:var(--nos)}
 .exp{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;white-space:pre-wrap;margin-top:8px}
@@ -79,10 +82,11 @@ function openModal(){
   closeModal();const m=document.createElement('div');m.id='modal';
   m.innerHTML=`<div class="mbox"><div style="font-weight:700">${esc(P.title)} · ${P.qs.length}문제</div><div style="margin:0 0 6px"></div>
   <button class="ch" id="mf"><b>Fast</b></button>
-  <button class="ch" id="mn"><b>Normal</b></button></div>`;
+  <button class="ch" id="mn"><b>Normal</b></button>
+  <button class="ch" id="mt"><b>Test</b></button></div>`;
   document.body.appendChild(m);
   const go=mode=>{S={...P,i:0,score:0,ans:null,picks:{},sel:{},mode};P=null;try{history.pushState({quiz:1},'')}catch(e){}render()};
-  $('#mf').onclick=()=>go('fast');$('#mn').onclick=()=>go('normal');
+  $('#mf').onclick=()=>go('fast');$('#mn').onclick=()=>go('normal');$('#mt').onclick=()=>go('test');
   m.onclick=e=>{if(e.target===m){P=null;closeModal()}};
 }
 window.addEventListener('popstate',()=>{S=null;tab='home';render()});
@@ -186,25 +190,48 @@ function favPage(){
 /* ---------- 풀이 ---------- */
 function show(){
   const q=S.qs[S.i];if(!q)return finish();
-  S.ans=S.picks[S.i]??null;const d=S.ans!=null,sl=S.sel[S.i],nm=S.mode=='normal',st=isStar(key(q));
-  app.innerHTML=`<div class="row" style="margin:0"><span class="meta">${esc(S.title)} · ${S.i+1}/${S.qs.length} · 정답 ${S.score}</span><span class="sp"></span><button class="btn" id="quit" style="min-height:36px;padding:4px 10px">종료</button></div>
+  S.ans=S.picks[S.i]??null;const d=S.ans!=null,sl=S.sel[S.i],nm=S.mode=='normal',tm=S.mode=='test',st=isStar(key(q));
+  app.innerHTML=`<div class="row" style="margin:0"><span class="meta">${esc(S.title)} · ${S.i+1}/${S.qs.length} ${tm?'· 답한 문제 '+Object.keys(S.sel).length:'· 정답 '+S.score}</span><span class="sp"></span>${tm?'<button class="btn p" id="sub" style="min-height:36px;padding:4px 12px;margin-right:6px">제출</button>':''}<button class="btn" id="quit" style="min-height:36px;padding:4px 10px">종료</button></div>
   <div class="bar" style="margin:8px 0 12px"><i style="width:${S.i/S.qs.length*100}%"></i></div>
   <div class="card"><div class="row" style="margin:0"><span class="meta">${q.tag} ${q.no}번</span><span class="sp"></span><button class="star ${st?'on':''}" id="st">★</button></div>
   ${q.img?`<img class="qi" src="${q.img}">`:`<div class="q">${esc(q.question)}</div>`}
   ${q.fig?'<div class="warn">※ 그림/기호 문제라 보기가 일부 비어 있을 수 있습니다. 원본 PDF를 참고하세요.</div>':''}
-  ${q.choices.map((c,k)=>`<button class="ch ${d?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):(nm&&sl==k+1?'sel':'')}" data-k="${k+1}" ${d?'disabled':''}>${CN[k]} ${q.img?'':(esc(c)||'(보기 없음)')}</button>`).join('')}
+  ${q.choices.map((c,k)=>`<button class="ch ${d?(k+1==q.answer?'ok':(k+1==S.ans?'no':'')):((nm||tm)&&sl==k+1?'sel':'')}" data-k="${k+1}" ${d?'disabled':''}>${CN[k]} ${q.img?'':(esc(c)||'(보기 없음)')}</button>`).join('')}
   ${d?`<div class="row"><b style="color:var(--${S.ans==q.answer?'ok':'no'})">${S.ans==q.answer?'⭕ 정답!':'❌ 오답 · 정답 '+CN[q.answer-1]}</b></div>${q.exp?`<div class="exp"><b>해설</b> ${esc(q.exp)}</div>`:''}`:''}</div>
-  <div class="row"><button class="btn sp" id="pv" ${S.i?'':'disabled'}>← 이전</button>${nm&&!d?`<button class="btn p sp" id="ck" ${sl?'':'disabled'}>정답 확인</button>`:''}<button class="btn ${d?'p':''} sp" id="nx">${S.i+1<S.qs.length?'다음 →':'결과 보기'}</button></div>`;
-  app.querySelectorAll('button.ch').forEach(b=>b.onclick=()=>{if(nm){S.sel[S.i]=+b.dataset.k;show()}else pick(+b.dataset.k)});
+  <div class="row"><button class="btn sp" id="pv" ${S.i?'':'disabled'}>← 이전</button>${nm&&!d?`<button class="btn p sp" id="ck" ${sl?'':'disabled'}>정답 확인</button>`:''}<button class="btn ${d?'p':''} sp" id="nx">${S.i+1<S.qs.length?'다음 →':(tm?'제출':'결과 보기')}</button></div>
+  ${tm?`<div class="card" style="padding:10px"><div class="meta" style="margin-bottom:6px">문제 번호 (눌러서 이동)</div><div class="ng">${S.qs.map((_,j)=>`<button data-j="${j}" class="${S.sel[j]?'an':''} ${j==S.i?'cu':''}">${j+1}</button>`).join('')}</div></div>`:''}`;
+  if(tm){app.querySelectorAll('.ng button').forEach(b=>b.onclick=()=>{S.i=+b.dataset.j;render()});$('#sub').onclick=submitTest}
+  app.querySelectorAll('button.ch').forEach(b=>b.onclick=()=>{if(nm||tm){S.sel[S.i]=+b.dataset.k;show()}else pick(+b.dataset.k)});
   if($('#ck'))$('#ck').onclick=()=>pick(S.sel[S.i]);
   $('#st').onclick=e=>{toggleStar(key(q));e.target.classList.toggle('on')};
-  $('#nx').onclick=()=>{S.i++;render()};$('#pv').onclick=()=>{S.i--;render()};
+  $('#nx').onclick=()=>{if(tm&&S.i+1>=S.qs.length)submitTest();else{S.i++;render()}};$('#pv').onclick=()=>{S.i--;render()};
   $('#quit').onclick=leave;
 }
 function pick(k){
   const q=S.qs[S.i],R=rec(),r=R[key(q)]||{a:0,c:0,l:null},ok=k==q.answer;
   S.picks[S.i]=k;r.a++;if(ok){r.c++;S.score++}r.l=ok;r.t=Date.now();R[key(q)]=r;store.set('rec',R);schedSync();show();
 }
+function submitTest(){
+  const n=S.qs.length,un=n-Object.keys(S.sel).length;
+  if(!confirm(un?`아직 안 푼 문제가 ${un}개 있습니다. 그래도 제출할까요?`:'제출할까요?'))return;
+  const R=rec(),res=[];let score=0;
+  S.qs.forEach((q,i)=>{const p=S.sel[i]??null,ok=p==q.answer;if(ok)score++;res.push({q,i,p,ok});
+    if(p!=null){const r=R[key(q)]||{a:0,c:0,l:null};r.a++;if(ok)r.c++;r.l=ok;r.t=Date.now();R[key(q)]=r}});
+  store.set('rec',R);
+  if(S.round!=null){const h=store.get('hist',{});h[S.round]=Math.max(h[S.round]??0,score);store.set('hist',h)}
+  schedSync();const title=S.title;
+  try{history.replaceState(null,'')}catch(e){}
+  S=null;nav();testResult(title,res,score)}
+function testResult(title,res,score){
+  const n=res.length,pct=Math.round(score/n*100),bad=res.filter(r=>!r.ok);
+  app.innerHTML=`<div class="card"><h2>Test 결과 · ${esc(title)}</h2><div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${score}/${n}</b><span>맞힌 문제</span></div><div class="stat"><b>${pct}점</b><span>${pct>=60?'합격선(60점) 이상':'합격선 미만'}</span></div></div>
+  <div class="row"><button class="btn p" id="h">홈으로</button></div></div>
+  <div class="card"><h2>틀린 문제 번호 (${bad.length}개)</h2><div class="meta">${bad.length?bad.map(r=>r.q.no+'번'+(r.p==null?'(미응답)':'')).join(', '):'모두 맞혔습니다 🎉'}</div></div>`+
+  bad.map(r=>`<details class="card"><summary><div class="row" style="margin:0"><span class="meta">${r.q.tag} ${r.q.no}번 <span class="tag w">${r.p==null?'미응답':'내 답 '+CN[r.p-1]}</span></span></div>${r.q.img?'':`<div class="q">${esc(r.q.question)}</div>`}</summary>${testBody(r)}</details>`).join('');
+  $('#h').onclick=()=>{tab='home';render()};
+}
+function testBody(r){const q=r.q;
+  return `${q.img?`<img class="qi" src="${q.img}" loading="lazy">`:''}`+q.choices.map((c,k)=>`<div class="ch ${k+1==q.answer?'ok':(k+1==r.p?'no':'')}" style="cursor:default">${CN[k]} ${q.img?'':(esc(c)||'(보기 없음)')}</div>`).join('')+`<div class="meta">정답: <b>${CN[q.answer-1]}</b></div>${q.exp?`<div class="exp"><b>해설</b> ${esc(q.exp)}</div>`:''}`}
 function finish(){
   const n=S.qs.length,p=Math.round(S.score/n*100);
   if(S.round!=null){const h=store.get('hist',{});h[S.round]=Math.max(h[S.round]??0,S.score);store.set('hist',h);schedSync()}
